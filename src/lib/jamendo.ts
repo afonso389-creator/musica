@@ -29,7 +29,8 @@ interface JTrack {
   album_image?: string;
   shareurl?: string;
   license_ccurl?: string;
-  musicinfo?: { tags?: { genres?: string[]; instruments?: string[]; vartags?: string[] }; speed?: string };
+  artist_id?: string;
+  musicinfo?: { vocalinstrumental?: string; tags?: { genres?: string[]; instruments?: string[]; vartags?: string[] }; speed?: string };
   stats?: { rate_listened_total?: number; popularity_total?: number };
 }
 
@@ -51,6 +52,9 @@ function toTrack(j: JTrack): AppTrack {
     artworkUrl: j.album_image || j.image,
     shareUrl: j.shareurl,
     license: j.license_ccurl,
+    artistRef: j.artist_id,
+    vocalInstrumental: j.musicinfo?.vocalinstrumental === 'vocal' || j.musicinfo?.vocalinstrumental === 'instrumental' ? j.musicinfo.vocalinstrumental : undefined,
+    speed: (['verylow', 'low', 'medium', 'high', 'veryhigh'] as const).find((x) => x === j.musicinfo?.speed),
     popularity: j.stats?.popularity_total != null ? Math.max(0, Math.min(1, j.stats.popularity_total)) : undefined,
   };
 }
@@ -64,21 +68,36 @@ export interface Query {
   artistName?: string;
 }
 
-export async function fetchTracks(clientId: string, q: Query, signal?: AbortSignal): Promise<AppTrack[]> {
+export function baseParams(clientId: string, limit = 30) {
   if (!clientId) throw new JamendoError('Falta o Client ID da Jamendo (Definições).');
-  const p = new URLSearchParams({
+  return new URLSearchParams({
     client_id: clientId,
     format: 'json',
-    limit: String(q.limit ?? 30),
+    limit: String(limit),
     include: 'musicinfo stats',
     audioformat: 'mp32',
     imagesize: '300',
   });
+}
+
+/** Pedido livre a /tracks (usado pelos modos). */
+export async function fetchRaw(clientId: string, params: Record<string, string>): Promise<AppTrack[]> {
+  const p = baseParams(clientId, Number(params.limit) || 30);
+  for (const [k, v] of Object.entries(params)) if (!['client_id', 'format'].includes(k)) p.set(k, v.replace(/\+/g, ' ')); // '+' e espaço = OU na Jamendo
+  return run(p);
+}
+
+export async function fetchTracks(clientId: string, q: Query, signal?: AbortSignal): Promise<AppTrack[]> {
+  const p = baseParams(clientId, q.limit ?? 30);
   if (q.offset) p.set('offset', String(q.offset));
   if (q.search) p.set('search', q.search);
   if (q.tags?.length) p.set('tags', q.tags.join('+'));
   if (q.artistName) p.set('artist_name', q.artistName);
   if (q.order && q.order !== 'relevance') p.set('order', q.order);
+  return run(p, signal);
+}
+
+async function run(p: URLSearchParams, signal?: AbortSignal): Promise<AppTrack[]> {
   let r: Response;
   try {
     r = await fetch(`${API}/tracks/?${p}`, { signal });

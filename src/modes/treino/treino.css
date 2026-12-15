@@ -1,0 +1,41 @@
+.treino { --treino-accent: #ff5a36; display: grid; gap: 1rem; padding: 1rem; max-width: 38rem; margin: 0 auto; color: inherit; }
+.treino-head h2 { margin: 0; font-size: 1.5rem; }
+.treino-sub { margin: .25rem 0 0; opacity: .7; font-size: .9rem; }
+.treino-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .6rem; }
+.treino-card { display: grid; gap: .15rem; justify-items: center; padding: .9rem .5rem; border-radius: .9rem; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: color-mix(in srgb, currentColor 5%, transparent); color: inherit; cursor: pointer; }
+.treino-card.is-on { border-color: var(--treino-accent); background: color-mix(in srgb, var(--treino-accent) 22%, transparent); }
+.treino-card-emoji { font-size: 1.8rem; }
+.treino-card-label { font-weight: 600; }
+.treino-card small { opacity: .6; font-size: .75rem; }
+.treino-curves { display: flex; flex-wrap: wrap; gap: .5rem; }
+.treino-chip { border: 1px solid currentColor; border-radius: 999px; padding: .45rem .9rem; background: transparent; color: inherit; opacity: .75; cursor: pointer; }
+.treino-chip.is-on { opacity: 1; background: var(--treino-accent); border-color: var(--treino-accent); color: #fff; }
+.treino-check { display: flex; gap: .5rem; align-items: center; }
+.treino-cadence, .treino-opts { display: grid; gap: .5rem; font-size: .9rem; }
+.treino-range { display: grid; gap: .3rem; }
+.treino-range input { width: 100%; accent-color: var(--treino-accent); }
+.treino-nums { display: flex; gap: .75rem; flex-wrap: wrap; }
+.treino-nums label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; }
+.treino-nums input { width: 5rem; }
+.treino-go { padding: 1.1rem; border-radius: 1rem; border: 0; background: var(--treino-accent); color: #fff; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+.treino-go:disabled { opacity: .6; cursor: progress; }
+.treino-timer { position: relative; width: 15rem; height: 15rem; margin: 0 auto; }
+.treino-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.treino-ring-bg, .treino-ring-fg { fill: none; stroke-width: 7; }
+.treino-ring-bg { stroke: color-mix(in srgb, currentColor 15%, transparent); }
+.treino-ring-fg { stroke: var(--treino-accent); stroke-linecap: round; transition: stroke-dasharray .5s linear; }
+.treino--rest .treino-ring-fg, .treino--cooldown .treino-ring-fg { stroke: #3fbf8f; }
+.treino--warmup .treino-ring-fg { stroke: #ffb020; }
+.treino-time { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: .2rem; }
+.treino-time strong { font-size: 3rem; font-variant-numeric: tabular-nums; }
+.treino-time span { font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.treino-time small { opacity: .65; }
+.treino-elapsed { display: grid; justify-items: center; margin: 0; }
+.treino-elapsed strong { font-size: 3.2rem; font-variant-numeric: tabular-nums; }
+.treino-now { text-align: center; margin: 0; opacity: .85; }
+.treino-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.treino-big { min-height: 4rem; border-radius: 1rem; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: color-mix(in srgb, currentColor 6%, transparent); color: inherit; font-size: 1.1rem; font-weight: 600; cursor: pointer; }
+.treino-boost { background: var(--treino-accent); border-color: transparent; color: #fff; }
+.treino-stop { border-color: #e5484d; color: #e5484d; }
+.treino-msg { margin: 0; text-align: center; font-size: .9rem; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .treino-ring-fg { transition: none; } }

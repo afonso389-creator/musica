@@ -1,0 +1,8 @@
+.modegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px;margin-top:18px}
+.modecard{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;min-height:150px;padding:20px;border-radius:18px;background:linear-gradient(150deg,var(--mc) 0%,color-mix(in srgb,var(--mc) 35%,var(--bg)) 100%);color:#fff;overflow:hidden}
+.modecard:hover{filter:brightness(1.08)}
+.modecard.on{outline:3px solid #fff}
+.mname{font-size:24px;font-weight:800}
+.mdesc{font-size:15px;opacity:.92;max-width:32ch}
+.mlive{position:absolute;top:14px;right:14px;background:#fff;color:#111;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px}
+.modeback{padding-bottom:0}

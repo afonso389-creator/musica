@@ -7,6 +7,9 @@ export interface AppTrack extends Track {
   shareUrl?: string;
   license?: string;
   artistRef?: string; // id do artista na fonte
+  vocalInstrumental?: 'vocal' | 'instrumental';
+  speed?: 'verylow' | 'low' | 'medium' | 'high' | 'veryhigh';
+  explicit?: boolean;
 }
 
 export interface Playlist {

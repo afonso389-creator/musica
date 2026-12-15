@@ -1,0 +1,23 @@
+.dormir { display: grid; gap: 1.1rem; padding: 1rem; max-width: 34rem; margin: 0 auto; color: inherit; }
+.dormir-head h2 { margin: 0; font-size: 1.4rem; }
+.dormir-sub { margin: .25rem 0 0; opacity: .7; font-size: .9rem; }
+.dormir-block h3 { margin: 0 0 .5rem; font-size: .95rem; font-weight: 600; opacity: .85; }
+.dormir-group { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.dormir-chip { border: 1px solid currentColor; border-radius: 999px; padding: .45rem .9rem; background: transparent; color: inherit; opacity: .7; cursor: pointer; font: inherit; }
+.dormir-chip.is-on { opacity: 1; background: var(--mode-accent, #5b5fc7); border-color: var(--mode-accent, #5b5fc7); color: #fff; }
+.dormir-opt { display: flex; gap: .5rem; align-items: center; font-size: .9rem; }
+.dormir-msg { margin: 0; padding: .6rem .8rem; border-radius: .6rem; background: color-mix(in srgb, currentColor 10%, transparent); font-size: .9rem; }
+.dormir-start { justify-self: center; padding: .9rem 2.2rem; border-radius: 999px; border: 0; background: var(--mode-accent, #5b5fc7); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.dormir-start:disabled { opacity: .6; cursor: progress; }
+
+/* Durante a sessão: quase preto, pouco brilho, letras grandes. */
+.dormir--night { min-height: 70vh; align-content: center; justify-items: center; text-align: center; background: #05060c; color: #8d93b8; border-radius: 1rem; }
+.dormir-moon { width: 6rem; height: 6rem; border-radius: 50%; box-shadow: inset -1.4rem -.6rem 0 0 #c9cdf0; transform: rotate(-20deg); transition: opacity 1s linear; }
+.dormir-clock { display: grid; gap: .3rem; }
+.dormir-clock strong { font-size: 3rem; font-weight: 300; font-variant-numeric: tabular-nums; color: #b7bce0; }
+.dormir-clock small { opacity: .6; }
+.dormir-now { margin: 0; opacity: .6; font-size: .9rem; }
+.dormir-actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+.dormir-actions button { padding: .7rem 1.1rem; border-radius: .7rem; border: 1px solid #2a2e48; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.dormir-actions .dormir-stop { border-color: #4a4f7a; color: #c9cdf0; }
+@media (prefers-reduced-motion: reduce) { .dormir-moon { transition: none; } }

@@ -66,6 +66,11 @@ interface Store {
   setAutoplay: (b: boolean) => void;
   clearHistory: () => Promise<void>;
   dismiss: () => void;
+  activeMode: string | null;
+  setActiveMode: (id: string | null) => void;
+  setVolumeMultiplier: (m: number) => void;
+  appendItems: (items: { trackId: string; reason?: string }[], context: Ctx) => void;
+  spotifyFull: boolean;
 }
 
 const C = createContext<Store | null>(null);
@@ -94,10 +99,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefsS] = useState(() => settings.get('prefs', { genres: [] as string[], artists: [] as string[] }));
   const [onboarded, setOnboarded] = useState(() => settings.get('onboarded', false));
   const [autoplay, setAutoplayS] = useState(() => settings.get('autoplay', true));
+  const [activeMode, setActiveModeS] = useState<string | null>(null);
+  const volMult = useRef(1);
   const [dzGenres, setDzGenres] = useState<DGenre[]>(() => settings.get('dzGenres', []));
 
-  const S = useRef({ tracks, events, queue, index, prefs, clientId, autoplay, dzGenres });
-  S.current = { tracks, events, queue, index, prefs, clientId, autoplay, dzGenres };
+  const S = useRef({ tracks, events, queue, index, prefs, clientId, autoplay, dzGenres, activeMode });
+  S.current = { tracks, events, queue, index, prefs, clientId, autoplay, dzGenres, activeMode };
   const session = useRef<{ trackId: string; started: boolean; maxPos: number; dur: number; preview: boolean; context: Ctx } | null>(null);
   const artistGenres = useRef(new Map<string, string[]>());
 
@@ -322,7 +329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (session.current) session.current.preview = t.source === 'deezer';
     active.current = audioEng;
     setEngineKind('audio');
-    audioEng.volume(S.current.prefs ? settings.get('volume', 0.9) : 0.9);
+    audioEng.volume(settings.get('volume', 0.9) * volMult.current);
     await audioEng.load(t, autoplay);
   }, [audioEng]);
 
@@ -339,8 +346,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [ready, currentId, index]);
 
   const ensureMore = useCallback(async () => {
-    const { queue, index, tracks, autoplay } = S.current;
-    if (!autoplay || index < queue.length - 2) return;
+    const { queue, index, tracks, autoplay, activeMode } = S.current;
+    if (!autoplay || activeMode || index < queue.length - 2) return;
     const seedIds = queue.slice(Math.max(0, index - 2), index + 1).map((q) => q.trackId);
     let recs = recommend(10, seedIds);
     if (recs.length < 6) {
@@ -454,7 +461,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     remember, search, jamendo, playList, playNext, addToQueue, removeFromQueue,
     jump: go, toggle, next, prev,
     seek: (s) => { active.current.seek(s); setPosition(s); },
-    setVolume: (v) => { audioEng.volume(v); spEng.current?.volume(v); setVol(v); settings.set('volume', v); },
+    setVolume: (v) => { audioEng.volume(v * volMult.current); spEng.current?.volume(v * volMult.current); setVol(v); settings.set('volume', v); },
     toggleLike: (id) => log(id, liked.has(id) ? 'unlike' : 'like'),
     dislike: (id) => {
       log(id, 'dislike');
@@ -476,6 +483,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setAutoplay: (b) => { setAutoplayS(b); settings.set('autoplay', b); },
     clearHistory: async () => { await db.clearEvents().catch(() => {}); setEvents([]); },
     dismiss: () => { setError(null); setNotice(null); },
+    activeMode,
+    setActiveMode: (id) => setActiveModeS(id),
+    setVolumeMultiplier: (m) => {
+      volMult.current = Math.max(0, Math.min(1, m));
+      const v = settings.get('volume', 0.9) * volMult.current;
+      audioEng.volume(v);
+      spEng.current?.volume(v);
+    },
+    appendItems: (items, context) => setQueue((q) => [...q, ...items.map((i) => ({ trackId: i.trackId, context, reason: i.reason }))]),
+    spotifyFull: spotify === 'ready',
   };
 
   return <C.Provider value={value}>{children}</C.Provider>;

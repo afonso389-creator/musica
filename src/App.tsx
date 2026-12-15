@@ -3,11 +3,13 @@ import { StoreProvider, useStore } from './lib/store';
 import { Icon, type IconName } from './ui/icons';
 import { NowPlaying, PlayerBar, QueuePanel } from './ui/Player';
 import { Home, Library, PlaylistView, Search, Settings } from './ui/Views';
+import { ModePage, ModesView } from './modes/ModesView';
 import './App.css';
 
 const NAV: { id: string; label: string; icon: IconName }[] = [
   { id: 'inicio', label: 'Início', icon: 'home' },
   { id: 'pesquisar', label: 'Pesquisar', icon: 'search' },
+  { id: 'modos', label: 'Modos', icon: 'modes' },
   { id: 'biblioteca', label: 'Biblioteca', icon: 'lib' },
   { id: 'definicoes', label: 'Definições', icon: 'cog' },
 ];
@@ -28,6 +30,7 @@ function Shell() {
   const [view, go] = useHash();
   const [np, setNp] = useState(false);
   const [q, setQ] = useState(false);
+  useEffect(() => { setNp(false); if (window.innerWidth < 900) setQ(false); }, [view]);
 
   useEffect(() => {
     if (!s.notice) return;
@@ -50,6 +53,8 @@ function Shell() {
   const base = view.split('-')[0];
   let page;
   if (view.startsWith('playlist-')) page = <PlaylistView id={view.slice(9)} back={() => go('biblioteca')} />;
+  else if (view.startsWith('modo-')) page = <ModePage id={view.slice(5)} back={() => go('modos')} />;
+  else if (base === 'modos') page = <ModesView go={go} />;
   else if (base === 'pesquisar') page = <Search />;
   else if (base === 'biblioteca') page = <Library openPl={(id) => go('playlist-' + id)} />;
   else if (base === 'definicoes') page = <Settings />;
@@ -60,7 +65,7 @@ function Shell() {
       <nav className="side" aria-label="Navegação">
         <div className="brand"><span className="logo" aria-hidden="true" />Música</div>
         {NAV.map((n) => (
-          <a key={n.id} href={'#' + n.id} className={base === n.id || (n.id === 'biblioteca' && base === 'playlist') ? 'on' : ''}>
+          <a key={n.id} href={'#' + n.id} className={base === n.id || (n.id === 'biblioteca' && base === 'playlist') || (n.id === 'modos' && base === 'modo') ? 'on' : ''}>
             <Icon n={n.icon} /> <span>{n.label}</span>
           </a>
         ))}

@@ -36,6 +36,7 @@ interface DTrack {
   album?: { id: number; title: string; cover_medium?: string; release_date?: string };
   release_date?: string;
   bpm?: number;
+  explicit_lyrics?: boolean;
 }
 
 export interface DGenre { id: number; name: string; picture_medium?: string }
@@ -61,6 +62,7 @@ function toTrack(d: DTrack, genres: string[] = []): AppTrack {
     isrc: d.isrc,
     artistRef: String(d.artist.id),
     isPreview: true,
+    explicit: d.explicit_lyrics,
   };
 }
 
@@ -91,6 +93,14 @@ export const deezer = {
   async artistRadio(artistId: string, genres: string[] = []) {
     const r = await jsonp<List<DTrack>>(`/artist/${artistId}/radio`, { limit: 25 });
     return r.data.filter((d) => d.preview).map((d) => toTrack(d, genres));
+  },
+  async playlists(q: string, playlists = 2, perPlaylist = 25) {
+    const r = await jsonp<List<{ id: number; title: string }>>('/search/playlist', { q, limit: playlists });
+    const out = await Promise.all(r.data.slice(0, playlists).map(async (pl) => {
+      const t = await jsonp<List<DTrack>>(`/playlist/${pl.id}/tracks`, { limit: perPlaylist });
+      return t.data.filter((d) => d.preview).map((d) => { const x = toTrack(d); x.tags = ['playlist:' + pl.title.toLowerCase()]; return x; });
+    }));
+    return out.flat();
   },
   // A URL de preview expira: obter uma fresca antes de tocar.
   async fresh(id: string): Promise<{ preview: string; isrc?: string; bpm?: number }> {

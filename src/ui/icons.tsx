@@ -16,6 +16,7 @@ const P = {
   close: 'M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z',
   down: 'M7 10l5 5 5-5z',
   vol: 'M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4z',
+  modes: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 3.5a3.5 3.5 0 117 0 3.5 3.5 0 01-7 0z',
   plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
 };
 export type IconName = keyof typeof P;

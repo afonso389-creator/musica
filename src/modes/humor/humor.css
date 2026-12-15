@@ -1,0 +1,35 @@
+.humor { --humor-accent: #f5b700; display: flex; flex-direction: column; gap: 20px; padding: 16px; color: inherit; transition: background 0.6s; background: radial-gradient(ellipse at top, color-mix(in srgb, var(--humor-accent) 22%, transparent), transparent 65%); }
+.humor-head h2 { margin: 0 0 4px; font-size: 1.5rem; }
+.humor-head p { margin: 0; opacity: 0.75; }
+
+.humor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.humor-mood { --mood-color: #888; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px; border-radius: 14px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.06); color: inherit; text-align: left; cursor: pointer; transition: transform 0.15s, border-color 0.15s, background 0.15s; }
+.humor-mood:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.1); }
+.humor-mood.is-on { border-color: var(--mood-color); background: color-mix(in srgb, var(--mood-color) 25%, transparent); }
+.humor-mood:focus-visible { outline: 2px solid var(--mood-color); outline-offset: 2px; }
+.humor-emoji { font-size: 1.8rem; line-height: 1.2; }
+.humor-label { font-weight: 700; }
+.humor-hint { font-size: 0.8rem; opacity: 0.7; }
+
+.humor-section h3 { margin: 0 0 8px; font-size: 1rem; }
+.humor-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.humor-pill, .humor-select { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.humor-select option { color: #111; }
+.humor-pill.is-on { background: var(--humor-accent); border-color: var(--humor-accent); color: #111; font-weight: 600; }
+.humor-note { margin: 8px 0 0; font-size: 0.85rem; opacity: 0.7; }
+.humor-check { display: inline-flex; gap: 8px; align-items: center; margin-top: 12px; cursor: pointer; }
+.humor-error { margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(220, 60, 60, 0.18); }
+
+.humor-actions { display: flex; gap: 10px; }
+.humor-start, .humor-stop { padding: 12px 22px; border-radius: 999px; border: none; font: inherit; font-weight: 700; cursor: pointer; }
+.humor-start { background: var(--humor-accent); color: #111; }
+.humor-start:disabled { opacity: 0.6; cursor: progress; }
+.humor-stop { background: rgba(255, 255, 255, 0.12); color: inherit; }
+
+.humor-now { padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+.humor-track { margin: 0 0 8px; }
+.humor-path { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; }
+.humor-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.humor-bar > div { height: 100%; background: var(--humor-accent); transition: width 0.6s; }
+
+@media (prefers-reduced-motion: reduce) { .humor, .humor-mood, .humor-bar > div { transition: none; } }

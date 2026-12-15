@@ -1,0 +1,30 @@
+.festa { display: flex; flex-direction: column; gap: 1.1rem; padding: 1.25rem; color: #fff; }
+.festa-head h2 { margin: 0; font-size: 1.6rem; color: #ff3d8b; }
+.festa-head p { margin: .25rem 0 0; opacity: .75; }
+.festa-presets { display: flex; flex-wrap: wrap; gap: .5rem; }
+.festa-chip { border: 1px solid #ffffff33; background: #ffffff10; color: inherit; border-radius: 999px; padding: .5rem .9rem; cursor: pointer; font: inherit; }
+.festa-chip.on { background: #ff3d8b; border-color: #ff3d8b; color: #111; font-weight: 600; }
+.festa-opts { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.festa-opts select { margin-left: .5rem; background: #222; color: #fff; border: 1px solid #ffffff33; border-radius: 6px; padding: .3rem; }
+.festa-check { display: flex; gap: .4rem; align-items: center; }
+.festa-tip, .festa-msg, .festa-pending { margin: 0; font-size: .9rem; opacity: .8; }
+.festa-msg { color: #ff8a8a; opacity: 1; }
+.festa-go { align-self: flex-start; background: linear-gradient(90deg, #ff3d8b, #ff9f1c); color: #111; border: 0; border-radius: 999px; padding: .85rem 1.6rem; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.festa-go:disabled { opacity: .6; cursor: wait; }
+.festa-now { display: flex; gap: 1rem; align-items: center; padding: 1rem; border-radius: 12px; background: linear-gradient(135deg, #ff3d8b33, #ff9f1c22); }
+.festa-now strong { display: block; font-size: 1.15rem; }
+.festa-now span { opacity: .8; }
+.festa-eq { display: flex; gap: 3px; align-items: flex-end; height: 28px; }
+.festa-eq i { width: 5px; background: #ff3d8b; animation: festa-bounce .9s ease-in-out infinite; }
+.festa-eq i:nth-child(2) { animation-delay: .15s; } .festa-eq i:nth-child(3) { animation-delay: .3s; } .festa-eq i:nth-child(4) { animation-delay: .45s; }
+@keyframes festa-bounce { 0%, 100% { height: 20%; } 50% { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .festa-eq i { animation: none; height: 60%; } }
+.festa-req h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.festa-req form { display: flex; gap: .5rem; }
+.festa-req input { flex: 1; background: #222; color: #fff; border: 1px solid #ffffff33; border-radius: 8px; padding: .5rem .7rem; font: inherit; }
+.festa-req button, .festa-ctrls button { background: #ffffff18; color: inherit; border: 1px solid #ffffff33; border-radius: 8px; padding: .5rem .9rem; cursor: pointer; font: inherit; }
+.festa-results { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.festa-results button { width: 100%; text-align: left; }
+.festa-results span { opacity: .7; }
+.festa-ctrls { display: flex; gap: .5rem; }
+.festa-ctrls .festa-stop { border-color: #ff3d8b; color: #ff3d8b; }

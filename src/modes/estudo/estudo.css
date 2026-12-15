@@ -1,0 +1,30 @@
+.estudo { --estudo-accent: #6c8cff; }
+.estudo { display: grid; gap: 1rem; padding: 1rem; max-width: 34rem; margin: 0 auto; color: inherit; }
+.estudo-head h2 { margin: 0; font-size: 1.4rem; }
+.estudo-sub { margin: .25rem 0 0; opacity: .7; font-size: .9rem; }
+.estudo-presets { display: flex; flex-wrap: wrap; gap: .5rem; }
+.estudo-chip { border: 1px solid currentColor; border-radius: 999px; padding: .4rem .8rem; background: transparent; color: inherit; opacity: .75; cursor: pointer; }
+.estudo-chip.is-on { opacity: 1; background: var(--estudo-accent); border-color: var(--estudo-accent); color: #fff; }
+.estudo-timer { position: relative; width: 14rem; height: 14rem; margin: 0 auto; }
+.estudo-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.estudo-ring-bg, .estudo-ring-fg { fill: none; stroke-width: 6; }
+.estudo-ring-bg { stroke: color-mix(in srgb, currentColor 15%, transparent); }
+.estudo-ring-fg { stroke: var(--estudo-accent); stroke-linecap: round; transition: stroke-dasharray 1s linear; }
+.estudo--shortBreak .estudo-ring-fg, .estudo--longBreak .estudo-ring-fg { stroke: #3fbf8f; }
+.estudo-time { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: .2rem; }
+.estudo-time strong { font-size: 2.6rem; font-variant-numeric: tabular-nums; }
+.estudo-time small { opacity: .6; }
+.estudo-now { text-align: center; margin: 0; opacity: .85; }
+.estudo-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+.estudo-actions button { padding: .6rem 1rem; border-radius: .6rem; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+.estudo-actions .estudo-primary { background: var(--estudo-accent); border-color: transparent; color: #fff; font-weight: 600; padding: .8rem 1.6rem; }
+.estudo-opts { font-size: .9rem; }
+.estudo-opts label { display: flex; gap: .5rem; align-items: center; margin: .4rem 0; }
+.estudo-nums { display: flex; gap: .75rem; flex-wrap: wrap; }
+.estudo-nums label { flex-direction: column; align-items: flex-start; gap: .2rem; }
+.estudo-nums input { width: 4.5rem; }
+@media (prefers-reduced-motion: reduce) { .estudo-ring-fg { transition: none; } }
+.estudo-hint { text-align: center; margin: 0; opacity: .6; font-size: .85rem; }
+.estudo-error { text-align: center; margin: 0; color: #ff8a8a; }
+.estudo-chip:disabled, .estudo-opts input:disabled { cursor: default; }
+.estudo-chip:disabled:not(.is-on) { opacity: .4; }

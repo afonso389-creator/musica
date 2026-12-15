@@ -6,7 +6,7 @@ let n = 0;
 const mk = (a) => ({ id: ++n, title: 'Canção ' + n, duration: 200, preview: 'https://cdn.test/p/' + n + '.wav', rank: 800000, isrc: 'ISRC' + n,
   artist: { id: artists.indexOf(a) + 1, name: a }, album: { id: n, title: 'Álbum', cover_medium: '' } });
 const list = (k) => Array.from({ length: k }, (_, i) => mk(artists[i % artists.length]));
-const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 860 } });
 const errs = [];
 p.on('pageerror', (e) => errs.push('pageerror ' + e.message));
@@ -55,5 +55,17 @@ await p.goto(base + '#inicio'); await p.waitForTimeout(1200);
 await p.screenshot({ path: 'mobile.png' });
 await p.locator('.barinfo').click(); await p.waitForTimeout(500);
 await p.screenshot({ path: 'mobile-np.png' });
+await p.setViewportSize({ width: 1280, height: 860 });
+await p.goto(base + '#modos'); await p.waitForTimeout(600);
+await p.screenshot({ path: 'tests/out-modos.png' });
+for (const id of await p.evaluate(() => [...document.querySelectorAll('.modecard')].map((b) => b.textContent))) console.log('modo', id);
+const nModes = await p.locator('.modecard').count();
+for (let i = 0; i < nModes; i++) {
+  await p.goto(base + '#modos'); await p.waitForTimeout(300);
+  await p.locator('.modecard').nth(i).click(); await p.waitForTimeout(700);
+  await p.screenshot({ path: `tests/out-modo-${i}.png` });
+  const start = p.getByRole('button', { name: /Começar|Iniciar|Arrancar|Tocar/ }).first();
+  if (await start.count()) { await start.click().catch(() => {}); await p.waitForTimeout(1500); console.log('modo', i, 'a tocar:', await p.locator('.bar .ttl').textContent().catch(() => '-')); }
+}
 console.log('errors', errs);
 await b.close();
