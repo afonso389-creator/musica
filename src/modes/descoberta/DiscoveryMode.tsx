@@ -1,15 +1,13 @@
 // Ecrã do modo Descoberta: só artistas que nunca ouviste, escolhidos pelo teu gosto.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ModeProps } from '../modeTypes';
-import { buildArtistMemory, keptDiscoveries, mainArtistKey } from './artists';
-import { DEFAULT_OPTIONS, discoveryQueue, type DiscoveryOptions, type Distance } from './discoveryQueue';
-import { discoveryFetchPlan, gatherDiscoveryCandidates } from './sources';
+import { buildArtistMemory, keptDiscoveries } from './artists';
+import { DEFAULT_OPTIONS, type DiscoveryOptions, type Distance } from './discoveryQueue';
+import { discoverySession, LISTEN_CONTEXT } from './session';
 import './descoberta.css';
 
-export const LISTEN_CONTEXT = 'discovery';
+export { LISTEN_CONTEXT };
 const KEY = 'modoDescoberta.v1';
-const FIRST_BATCH = 20;
-const REFILL_BATCH = 10;
 
 function load(): DiscoveryOptions {
   try { return { ...DEFAULT_OPTIONS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return DEFAULT_OPTIONS; }
@@ -25,38 +23,26 @@ export function DiscoveryMode({ host, active, setActive }: ModeProps) {
   const [opts, setOpts] = useState<DiscoveryOptions>(load);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [session, setSession] = useState<{ key: string; name: string; title: string }[]>([]);
-  const queuedIds = useRef(new Set<string>());
-  const queuedArtists = useRef(new Set<string>());
-  const refilling = useRef(false);
+  // A sessão vive fora do componente: a fila continua a encher com o ecrã fechado (o host chama o refill).
+  const snap = useSyncExternalStore(discoverySession.subscribe, discoverySession.getSnapshot);
 
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(opts)); }, [opts]);
+  // Dá à sessão o host mais recente (histórico atualizado) para os próximos reabastecimentos.
+  useEffect(() => { discoverySession.attach(host); }, [host]);
+  // Se outro modo ou outra reprodução tomou conta, a sessão termina.
+  useEffect(() => { if (!active) discoverySession.deactivate(); }, [active]);
 
   const memory = useMemo(() => buildArtistMemory(host.history, host.catalog), [host.history, host.catalog]);
   const kept = useMemo(() => keptDiscoveries(memory, LISTEN_CONTEXT).slice(0, 12), [memory]);
 
-  const fetchBatch = useCallback(async (limit: number) => {
-    const plan = discoveryFetchPlan(host.history, host.catalog, memory, opts, { fullLengthDeezer: host.fullLengthDeezer });
-    const candidates = await gatherDiscoveryCandidates(host, plan);
-    const picks = discoveryQueue({
-      candidates, history: host.history, catalog: host.catalog, recommender: host.recommender, limit,
-      options: opts, fullLengthDeezer: host.fullLengthDeezer, memory,
-      excludeTrackIds: queuedIds.current, excludeArtistKeys: queuedArtists.current,
-    });
-    for (const p of picks) { queuedIds.current.add(p.track.id); queuedArtists.current.add(p.artistKey); }
-    return picks.map((p) => ({ track: p.track, reason: p.reason }));
-  }, [host, memory, opts]);
-
   const begin = async () => {
     setLoading(true); setError(null);
-    queuedIds.current.clear(); queuedArtists.current.clear(); setSession([]);
     try {
-      const items = await fetchBatch(FIRST_BATCH);
-      if (!items.length) {
+      const ok = await discoverySession.start(host, opts);
+      if (!ok) {
         setError('Não encontrei artistas novos com estas opções. Experimenta "Aventureiro" ou desliga "Só pouco conhecidos".');
         return;
       }
-      host.playQueue(items, LISTEN_CONTEXT);
       setActive(true);
     } catch {
       setError('Não foi possível ir buscar música agora. Verifica a ligação e tenta outra vez.');
@@ -65,29 +51,16 @@ export function DiscoveryMode({ host, active, setActive }: ModeProps) {
     }
   };
 
-  const end = () => { host.pause(); setActive(false); };
-
-  // Modo contínuo: quando a fila está a acabar, junta mais artistas novos.
-  useEffect(() => {
-    if (!active || host.remaining >= 3 || refilling.current) return;
-    refilling.current = true;
-    fetchBatch(REFILL_BATCH)
-      .then((items) => { if (items.length) host.appendQueue(items, LISTEN_CONTEXT); })
-      .catch(() => { /* tenta na próxima mudança */ })
-      .finally(() => { refilling.current = false; });
-  }, [active, host.remaining, fetchBatch, host]);
+  const end = () => { discoverySession.stop(); host.pause(); setActive(false); };
 
   // Regista os artistas que foram tocando nesta sessão.
   const np = host.nowPlaying;
-  useEffect(() => {
-    if (!active || !np) return;
-    const key = mainArtistKey(np);
-    if (!queuedArtists.current.has(key)) return;
-    setSession((s) => (s.some((x) => x.key === key) ? s : [{ key, name: np.artist, title: np.title }, ...s]));
-  }, [active, np?.id]);
+  useEffect(() => { if (active) discoverySession.noteNowPlaying(np); }, [active, np]);
+
+  const isNew = active && snap.active && discoverySession.isSessionArtist(np);
+  const session = snap.artists;
 
   const set = <K extends keyof DiscoveryOptions>(k: K, v: DiscoveryOptions[K]) => setOpts((o) => ({ ...o, [k]: v }));
-  const isNew = np ? queuedArtists.current.has(mainArtistKey(np)) : false;
 
   return (
     <div className="descoberta">

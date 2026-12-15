@@ -33,3 +33,4 @@
 .humor-bar > div { height: 100%; background: var(--humor-accent); transition: width 0.6s; }
 
 @media (prefers-reduced-motion: reduce) { .humor, .humor-mood, .humor-bar > div { transition: none; } }
+.humor-error a { color: inherit; font-weight: 600; }

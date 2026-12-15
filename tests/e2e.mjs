@@ -24,37 +24,37 @@ await p.route('https://api.deezer.com/**', (r) => {
 const base = process.argv[2] ?? 'http://localhost:4173/';
 await p.goto(base);
 await p.waitForTimeout(800);
-await p.screenshot({ path: 'onboard.png' });
+await p.screenshot({ path: 'tests/out-onboard.png' });
 await p.getByRole('button', { name: 'Pop' }).click();
 await p.getByRole('button', { name: 'Rock' }).click();
 await p.getByPlaceholder(/Dua Lipa/).fill('Coldplay');
 await p.getByRole('button', { name: 'Começar' }).click();
 await p.waitForTimeout(1500);
-await p.screenshot({ path: 'home.png', fullPage: false });
+await p.screenshot({ path: 'tests/out-home.png', fullPage: false });
 await p.getByRole('button', { name: /Tocar a tua mistura/ }).click();
 await p.waitForTimeout(2500);
 console.log('playing?', await p.getByRole('button', { name: 'Pausa' }).count());
 await p.getByRole('button', { name: 'Seguinte' }).click();
 await p.waitForTimeout(1200);
 await p.locator('.bar').getByRole('button', { name: 'Gosto' }).click();
-await p.screenshot({ path: 'playing.png' });
+await p.screenshot({ path: 'tests/out-playing.png' });
 await p.getByRole('button', { name: 'Fila' }).first().click();
 await p.waitForTimeout(400);
-await p.screenshot({ path: 'queue.png' });
+await p.screenshot({ path: 'tests/out-queue.png' });
 await p.getByRole('button', { name: 'Fechar fila' }).click();
 await p.goto(base + '#pesquisar');
 await p.getByLabel('Pesquisar').fill('coldplay');
 await p.waitForTimeout(1200);
-await p.screenshot({ path: 'search.png' });
+await p.screenshot({ path: 'tests/out-search.png' });
 await p.goto(base + '#biblioteca'); await p.waitForTimeout(500);
 const ev = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('musica-db'); r.onsuccess = () => { const q = r.result.transaction('events').objectStore('events').getAll(); q.onsuccess = () => res(q.result.map((e) => e.type + (e.isPreview ? '*' : ''))); }; }));
 console.log('events', ev.join(','));
-await p.screenshot({ path: 'library.png' });
+await p.screenshot({ path: 'tests/out-library.png' });
 await p.setViewportSize({ width: 390, height: 844 });
 await p.goto(base + '#inicio'); await p.waitForTimeout(1200);
-await p.screenshot({ path: 'mobile.png' });
+await p.screenshot({ path: 'tests/out-mobile.png' });
 await p.locator('.barinfo').click(); await p.waitForTimeout(500);
-await p.screenshot({ path: 'mobile-np.png' });
+await p.screenshot({ path: 'tests/out-mobile-np.png' });
 await p.setViewportSize({ width: 1280, height: 860 });
 await p.goto(base + '#modos'); await p.waitForTimeout(600);
 await p.screenshot({ path: 'tests/out-modos.png' });
@@ -67,5 +67,21 @@ for (let i = 0; i < nModes; i++) {
   const start = p.getByRole('button', { name: /Começar|Iniciar|Arrancar|Tocar/ }).first();
   if (await start.count()) { await start.click().catch(() => {}); await p.waitForTimeout(1500); console.log('modo', i, 'a tocar:', await p.locator('.bar .ttl').textContent().catch(() => '-')); }
 }
+// modo continua a encher a fila com o ecrã fechado, e sai do modo ao tocar outra coisa
+await p.goto(base + '#modos'); await p.waitForTimeout(300);
+await p.locator('.modecard', { hasText: 'Festa' }).click(); await p.waitForTimeout(600);
+await p.getByRole('button', { name: /Começar|Iniciar|Arrancar|Tocar/ }).first().click(); await p.waitForTimeout(1500);
+await p.goto(base + '#inicio'); await p.waitForTimeout(500);
+const qlen = () => p.evaluate(() => JSON.parse(localStorage.getItem('musica:queue')).length - JSON.parse(localStorage.getItem('musica:index')));
+console.log('festa restantes antes', await qlen());
+for (let i = 0; i < 40; i++) { await p.locator('.bar').getByRole('button', { name: 'Seguinte' }).click(); await p.waitForTimeout(150); }
+await p.waitForTimeout(800);
+console.log('festa restantes depois de 40 saltos', await qlen(), 'ctx', await p.evaluate(() => { const q = JSON.parse(localStorage.getItem('musica:queue')); return q[JSON.parse(localStorage.getItem('musica:index'))]?.context; }));
+await p.goto(base + '#modos'); await p.waitForTimeout(300);
+console.log('modo ativo (cartões)', await p.locator('.modecard.on').count());
+await p.goto(base + '#biblioteca'); await p.waitForTimeout(400);
+await p.locator('.list .rowmain').first().click(); await p.waitForTimeout(1200);
+await p.goto(base + '#modos'); await p.waitForTimeout(300);
+console.log('modo ativo depois de tocar da biblioteca', await p.locator('.modecard.on').count());
 console.log('errors', errs);
 await b.close();

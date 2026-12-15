@@ -8,7 +8,8 @@ import { createRecommender, jamendoTagsToExplore, type ListenEvent, type ListenE
 
 type Ctx = ListenEvent['context'];
 export interface QueueItem { trackId: string; context: Ctx; reason?: string }
-export type SpotifyStatus = 'off' | 'connecting' | 'ready' | 'error';
+export type ModeRefill = (now: AppTrack | null) => { track: AppTrack; reason?: string }[] | Promise<{ track: AppTrack; reason?: string }[]>;
+export type SpotifyStatus = 'off' | 'connecting' | 'ready' | 'error' | 'unsupported';
 
 interface Store {
   ready: boolean;
@@ -68,6 +69,9 @@ interface Store {
   dismiss: () => void;
   activeMode: string | null;
   setActiveMode: (id: string | null) => void;
+  /** O modo enviou faixas para tocar (playQueue/appendQueue): guarda o contexto e as faixas para reabastecer. */
+  modeQueued: (ids: string[], context: string) => void;
+  setModeRefill: (fn: ModeRefill | null) => void;
   setVolumeMultiplier: (m: number) => void;
   appendItems: (items: { trackId: string; reason?: string }[], context: Ctx) => void;
   spotifyFull: boolean;
@@ -76,6 +80,7 @@ interface Store {
 const C = createContext<Store | null>(null);
 export const useStore = () => useContext(C)!;
 const engine = createRecommender();
+export const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const rnd = (n: number) => Math.floor(Math.random() * n);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -86,6 +91,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<QueueItem[]>(() => settings.get('queue', []));
   const [index, setIndex] = useState<number>(() => settings.get('index', -1));
   const [playing, setPlaying] = useState(false);
+  const playingRef = useRef(false);
+  playingRef.current = playing;
   const [loading, setLoading] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -101,10 +108,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [autoplay, setAutoplayS] = useState(() => settings.get('autoplay', true));
   const [activeMode, setActiveModeS] = useState<string | null>(null);
   const volMult = useRef(1);
+  const mode = useRef<{ ctx: string | null; refill: ModeRefill | null; owner: string | null; pool: Set<string>; busy: boolean }>({ ctx: null, refill: null, owner: null, pool: new Set(), busy: false });
   const [dzGenres, setDzGenres] = useState<DGenre[]>(() => settings.get('dzGenres', []));
 
-  const S = useRef({ tracks, events, queue, index, prefs, clientId, autoplay, dzGenres, activeMode });
-  S.current = { tracks, events, queue, index, prefs, clientId, autoplay, dzGenres, activeMode };
+  const S = useRef({ tracks, events, queue, index, prefs, clientId, autoplay, dzGenres, activeMode, disliked: new Set<string>() });
+  S.current = { tracks, events, queue, index, prefs, clientId, autoplay, dzGenres, activeMode, disliked: S.current?.disliked ?? new Set() };
   const session = useRef<{ trackId: string; started: boolean; maxPos: number; dur: number; preview: boolean; context: Ctx } | null>(null);
   const artistGenres = useRef(new Map<string, string[]>());
 
@@ -125,8 +133,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deezer.genres().then((g) => { setDzGenres(g); settings.set('dzGenres', g); }).catch(() => {});
   }, []);
 
-  useEffect(() => settings.set('queue', queue.slice(-300)), [queue]);
-  useEffect(() => settings.set('index', index), [index]);
+  useEffect(() => {
+    const cut = Math.max(0, queue.length - 300);
+    settings.set('queue', queue.slice(cut));
+    settings.set('index', Math.max(-1, index - cut));
+  }, [queue, index]);
 
   const remember = useCallback((ts: AppTrack[]) => {
     if (!ts.length) return;
@@ -203,6 +214,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return s;
   }, [events]);
 
+  S.current.disliked = disliked;
   const current = index >= 0 && index < queue.length ? tracks.get(queue[index].trackId) ?? null : null;
 
   const recommend = useCallback((limit: number, seeds?: string[]) => {
@@ -286,6 +298,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const startSpotify = useCallback(async () => {
     if (spEng.current) return;
+    if (IS_MOBILE) { setSpotify('unsupported'); return; }
     setSpotify('connecting');
     try {
       spEng.current = await SpotifyEngine.create(handlers);
@@ -345,9 +358,54 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, currentId, index]);
 
+  // Reabastece a fila de um modo ativo, mesmo com o ecrã do modo fechado.
+  const refillMode = useCallback(async () => {
+    const m = mode.current;
+    if (m.busy || !m.ctx) return;
+    m.busy = true;
+    try {
+      const { queue, index, tracks, events } = S.current;
+      const now = tracks.get(queue[index]?.trackId) ?? null;
+      let items: { track: AppTrack; reason?: string }[] = [];
+      if (m.refill) {
+        try { items = await m.refill(now); } catch (e) { console.warn('refill do modo', e); }
+      }
+      if (!items.length && m.pool.size) {
+        // recurso: faixas que o modo já escolheu, sem repetir as das últimas 2 h nem as que estão na fila
+        const recent = new Set(events.filter((e) => Date.now() - e.at < 2 * 3600e3).map((e) => e.trackId));
+        const upcoming = new Set(queue.slice(index).map((q) => q.trackId));
+        let pool = [...m.pool].filter((id) => !upcoming.has(id) && !S.current.disliked.has(id));
+        const fresh = pool.filter((id) => !recent.has(id));
+        if (fresh.length) pool = fresh;
+        const cands = pool.map((id) => tracks.get(id)).filter(Boolean) as AppTrack[];
+        const ranked = cands.length ? engine.recommend({ candidates: cands, history: events, limit: 10, mode: 'forYou', modeContext: m.ctx, seedTrackIds: now ? [now.id] : undefined, preferences: S.current.prefs }) : [];
+        items = ranked.map((r) => ({ track: tracks.get(r.trackId)!, reason: r.reason }));
+        if (!items.length) items = cands.sort(() => Math.random() - 0.5).slice(0, 10).map((track) => ({ track }));
+      }
+      if (items.length && mode.current.ctx === m.ctx) {
+        remember(items.map((i) => i.track));
+        for (const i of items) m.pool.add(i.track.id);
+        const ctx = m.ctx;
+        setQueue((q) => [...q, ...items.map((i) => ({ trackId: i.track.id, context: ctx as Ctx, reason: i.reason }))]);
+      }
+    } finally {
+      m.busy = false;
+    }
+  }, [remember]);
+
+  const clearMode = useCallback(() => {
+    mode.current = { ctx: null, refill: null, owner: null, pool: new Set(), busy: false };
+    setActiveModeS(null);
+  }, []);
+
   const ensureMore = useCallback(async () => {
     const { queue, index, tracks, autoplay, activeMode } = S.current;
-    if (!autoplay || activeMode || index < queue.length - 2) return;
+    if (activeMode) {
+      // com refill registado: quando faltam < 3; sem ele, só na última faixa (o modo pode encher sozinho)
+      if (index >= queue.length - (mode.current.refill ? 3 : 1)) refillMode();
+      return;
+    }
+    if (!autoplay || index < queue.length - 2) return;
     const seedIds = queue.slice(Math.max(0, index - 2), index + 1).map((q) => q.trackId);
     let recs = recommend(10, seedIds);
     if (recs.length < 6) {
@@ -360,11 +418,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       recs = recommend(10, seedIds);
     }
     if (recs.length) setQueue((q) => [...q, ...recs.map((r) => ({ trackId: r.trackId, context: 'radio' as Ctx, reason: r.reason }))]);
-  }, [recommend, dz, jamendo]);
+  }, [recommend, dz, jamendo, refillMode]);
 
   useEffect(() => { if (ready && current) ensureMore(); }, [ready, currentId, ensureMore]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = useCallback((i: number) => {
+    if (i === S.current.index && session.current) {
+      // tocar na faixa atual: volta ao início sem registar um salto
+      active.current.seek(0);
+      if (!playingRef.current) active.current.play();
+      return;
+    }
     closeSession();
     autoStart.current = true;
     loadedKey.current = '';
@@ -416,6 +480,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const playList = useCallback((ids: string[], start: number, context: Ctx, reasons?: Map<string, string>) => {
     if (!ids.length) return;
+    if (S.current.activeMode && context !== mode.current.ctx) clearMode();
     closeSession();
     const { queue, index } = S.current;
     const before = queue.slice(Math.max(0, index - 50), index + 1);
@@ -424,7 +489,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     loadedKey.current = '';
     setQueue([...before, ...items]);
     setIndex(before.length + start);
-  }, [closeSession]);
+  }, [closeSession, clearMode]);
 
   const playNext = useCallback((id: string) => {
     setQueue((q) => { const n = [...q]; n.splice(S.current.index + 1, 0, { trackId: id, context: 'library' }); return n; });
@@ -470,21 +535,47 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       else setQueue((q) => q.filter((x, j) => x.trackId !== id || j <= S.current.index));
     },
     startRadio, recommend, explore,
-    createPlaylist: async (name, ids = []) => { const p = { id: crypto.randomUUID(), name, trackIds: ids, createdAt: Date.now() }; await savePl(p); return p; },
-    addToPlaylist: async (pid, id) => { const p = findPl(pid); await savePl({ ...p, trackIds: [...p.trackIds, id] }); setNotice(`Adicionada a “${p.name}”.`); },
+    createPlaylist: async (name, ids = []) => { const p = { id: crypto.randomUUID(), name, trackIds: [...new Set(ids)], createdAt: Date.now() }; await savePl(p); setNotice(`Playlist “${name}” criada.`); return p; },
+    addToPlaylist: async (pid, id) => { const p = findPl(pid); if (p.trackIds.includes(id)) { setNotice(`Já está em “${p.name}”.`); return; } await savePl({ ...p, trackIds: [...p.trackIds, id] }); setNotice(`Adicionada a “${p.name}”.`); },
     removeFromPlaylist: async (pid, idx) => { const p = findPl(pid); await savePl({ ...p, trackIds: p.trackIds.filter((_, i) => i !== idx) }); },
     renamePlaylist: async (pid, name) => savePl({ ...findPl(pid), name }),
     deletePlaylist: async (pid) => { setPlaylists((ps) => ps.filter((p) => p.id !== pid)); await db.deletePlaylist(pid).catch(() => {}); },
     setClientId: (s) => { setCid(s.trim()); settings.set('clientId', s.trim()); },
     setSpotifyId: (s) => { setSid(s.trim()); settings.set('spotifyId', s.trim()); },
     connectSpotify: () => { spotifyLogin().catch((e) => setError((e as Error).message)); },
-    disconnectSpotify: () => { spotifyLogout(); spEng.current?.destroy(); spEng.current = null; setSpotify('off'); },
+    disconnectSpotify: () => {
+      spotifyLogout();
+      if (active.current === spEng.current) {
+        spEng.current?.stop();
+        active.current = audioEng;
+        setEngineKind('audio');
+        setPlaying(false);
+        loadedKey.current = '';
+        session.current = null;
+      }
+      spEng.current?.destroy();
+      spEng.current = null;
+      setSpotify('off');
+    },
     setPrefs: (p) => { setPrefsS(p); settings.set('prefs', p); setOnboarded(true); settings.set('onboarded', true); },
     setAutoplay: (b) => { setAutoplayS(b); settings.set('autoplay', b); },
-    clearHistory: async () => { await db.clearEvents().catch(() => {}); setEvents([]); },
+    clearHistory: async () => {
+      // mantém gostos e "não gosto"; apaga plays, saltos e músicas ouvidas
+      const keep = events.filter((e) => e.type === 'like' || e.type === 'unlike' || e.type === 'dislike');
+      try { await db.clearEvents(); for (const e of keep) await db.addEvent(e); } catch { /* */ }
+      setEvents(keep);
+    },
     dismiss: () => { setError(null); setNotice(null); },
     activeMode,
-    setActiveMode: (id) => setActiveModeS(id),
+    setActiveMode: (id) => { if (id) setActiveModeS(id); else { clearMode(); volMult.current = 1; } },
+    modeQueued: (ids, ctx) => {
+      const m = mode.current;
+      if (m.ctx !== ctx) { m.ctx = ctx; m.pool = new Set(); }
+      if (m.owner === '?') m.owner = ctx;           // refill registado antes da primeira fila deste modo
+      else if (m.owner !== ctx) { m.refill = null; m.owner = null; }
+      for (const id of ids) m.pool.add(id);
+    },
+    setModeRefill: (fn) => { const m = mode.current; m.refill = fn; m.owner = fn ? (m.ctx ?? '?') : null; },
     setVolumeMultiplier: (m) => {
       volMult.current = Math.max(0, Math.min(1, m));
       const v = settings.get('volume', 0.9) * volMult.current;

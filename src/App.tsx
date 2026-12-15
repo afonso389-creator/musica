@@ -3,7 +3,7 @@ import { StoreProvider, useStore } from './lib/store';
 import { Icon, type IconName } from './ui/icons';
 import { NowPlaying, PlayerBar, QueuePanel } from './ui/Player';
 import { Home, Library, PlaylistView, Search, Settings } from './ui/Views';
-import { ModePage, ModesView } from './modes/ModesView';
+import { ModePage, ModesView, ModeWatcher } from './modes/ModesView';
 import './App.css';
 
 const NAV: { id: string; label: string; icon: IconName }[] = [
@@ -88,6 +88,7 @@ function Shell() {
 export default function App() {
   return (
     <StoreProvider>
+      <ModeWatcher />
       <Shell />
     </StoreProvider>
   );

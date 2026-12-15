@@ -16,3 +16,4 @@ export * from './presets';
 export * from './driveFilter';
 export * from './driveQueue';
 export * from './sources';
+export * from './driveSession';

@@ -37,8 +37,9 @@ export function SleepMode({ host, active, setActive }: ModeProps) {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [snap.status]);
-  // Se outro modo tomou conta da reprodução, a sessão de dormir termina.
-  useEffect(() => { if (!active && snap.status === 'playing') session.stop(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Se outro modo tomou conta da reprodução, a sessão de dormir termina sem pausar nada.
+  // (A sessão também deteta isto sozinha, mesmo com o ecrã fechado: vê uma faixa que não é dela a tocar.)
+  useEffect(() => { if (!active && snap.status === 'playing') session.abandon(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setTimer = (p: Partial<SleepTimerSettings>) => setCfg((c) => ({ ...c, timer: { ...c.timer, ...p } }));
 
@@ -62,6 +63,7 @@ export function SleepMode({ host, active, setActive }: ModeProps) {
             : <strong>{t.tracksLeft === 1 ? 'Última faixa' : `Mais ${t.tracksLeft} faixas`}</strong>}
           <small>{fading ? 'A baixar o volume…' : t.running ? 'até a música parar' : 'a música continua'}</small>
         </div>
+        {snap.notice && <p className="dormir-msg dormir-msg--night">{snap.notice} <a href="#definicoes">Abrir Definições</a></p>}
         {host.nowPlaying && <p className="dormir-now">{host.nowPlaying.title} · {host.nowPlaying.artist}</p>}
         <div className="dormir-actions">
           {t.running && <button onClick={() => session.extend(10)}>{t.settings.kind === 'tracks' ? '+1 faixa' : '+10 min'}</button>}
@@ -115,7 +117,9 @@ export function SleepMode({ host, active, setActive }: ModeProps) {
         Permitir voz suave (canções de embalar)
       </label>
 
-      {snap.status === 'empty' && <p className="dormir-msg">Não encontrei música calma suficiente neste estilo. Experimenta "Misto"{host.fullLengthDeezer ? '' : ' ou liga o Spotify Premium nas Definições'}.</p>}
+      {snap.status === 'empty' && (snap.needsSetup
+        ? <p className="dormir-msg">Para o modo dormir falta uma fonte de música calma. Adiciona o Client ID da Jamendo ou liga o Spotify Premium. <a href="#definicoes">Abrir Definições</a></p>
+        : <p className="dormir-msg">Não encontrei música calma suficiente neste estilo. Experimenta "Misto"{host.fullLengthDeezer ? '' : <> ou liga o Spotify Premium nas <a href="#definicoes">Definições</a></>}.</p>)}
       {snap.status === 'error' && <p className="dormir-msg">{snap.error}</p>}
 
       <button className="dormir-start" onClick={begin} disabled={snap.status === 'loading'}>

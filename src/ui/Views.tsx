@@ -70,6 +70,7 @@ export function Home({ go }: { go: (v: string) => void }) {
 
       <section>
         <h2>Explorar géneros</h2>
+        {!s.dzGenres.length && <p className="empty">Não foi possível carregar os géneros. Verifica a ligação à internet.</p>}
         <div className="chips">
           {s.dzGenres.map((g) => (
             <button key={g.id} className={'chip' + (genre?.id === g.id ? ' on' : '')} onClick={() => setGenre(genre?.id === g.id ? null : g)}>{g.name}</button>
@@ -295,8 +296,8 @@ export function Settings() {
 
       <section className="panel">
         <h2>Spotify Premium: faixas completas</h2>
-        <p>Sem Spotify, as músicas de artistas grandes tocam 30 segundos (pré-visualização da Deezer). Com uma conta Premium tocam completas, aqui na app, sem anúncios. Funciona no browser do computador e no Chrome do Android; no iPhone o Spotify não permite.</p>
-        <p className="status">Estado: <b>{{ off: 'não ligado', connecting: 'a ligar…', ready: 'ligado', error: 'erro (verifica a conta Premium)' }[s.spotify]}</b></p>
+        <p>Sem Spotify, as músicas de artistas grandes tocam 30 segundos (pré-visualização da Deezer). Com uma conta Premium tocam completas, aqui na app, sem anúncios. Funciona só no browser do computador (Chrome, Edge, Firefox ou Safari): o Spotify não permite este leitor em telemóveis, por isso no telemóvel as músicas de artistas grandes tocam 30 s e a Jamendo toca completa.</p>
+        <p className="status">Estado: <b>{{ off: 'não ligado', connecting: 'a ligar…', ready: 'ligado', error: 'erro (verifica a conta Premium)', unsupported: 'indisponível neste dispositivo (só no computador)' }[s.spotify]}</b></p>
         <details>
           <summary>Como obter o Client ID do Spotify (uma vez, 3 minutos)</summary>
           <ol>

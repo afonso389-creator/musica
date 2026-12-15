@@ -1,18 +1,18 @@
 // Ecrã do modo festa: escolher estilo e energia, começar, pedidos dos convidados.
-// A fila é infinita: quando faltam menos de 3 faixas, acrescenta mais 6 (com os pedidos à frente).
-import { useEffect, useRef, useState } from 'react';
+// A fila infinita vive em partySession (fora do componente): o host chama-a via setRefill
+// quando faltam < 3 faixas, mesmo com esta página fechada.
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ModeProps } from '../modeTypes';
-import type { Track } from '../../recommender/types';
-import { gatherPartyCandidates } from './gather';
-import { estimateEnergy } from './partyFilter';
-import { partyQueue, recentlyPlayedIds } from './partyQueue';
+import type { ListenEvent, Track } from '../../recommender/types';
+import { PartySession } from './partySession';
 import { PRESET_LIST } from './presets';
 import type { EnergyCurve, PartyOptions, PartyPresetId } from './types';
 import './festa.css';
 
+export const session = new PartySession<Track, ListenEvent>();
+
+
 const KEY = 'modoFesta.v1';
-const FIRST_BATCH = 10;
-const NEXT_BATCH = 6;
 
 interface Saved { preset: PartyPresetId; energyCurve: EnergyCurve; cleanOnly: boolean; allowPreviews: boolean }
 function load(): Saved {
@@ -27,16 +27,19 @@ const CURVES: { id: EnergyCurve; label: string }[] = [
 ];
 
 export function PartyMode({ host, active, setActive }: ModeProps) {
+  session.setHost(host);
+  const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const requests = snap.requests;
   const [saved, setSaved] = useState<Saved>(load);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [requests, setRequests] = useState<Track[]>([]);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Track[]>([]);
-  // Estado da festa que não precisa de redesenhar o ecrã.
-  const party = useRef({ pool: [] as Track[], used: new Set<string>(), artists: [] as string[], position: 0, lastEnergy: undefined as number | undefined, lastBpm: undefined as number | undefined, appending: false });
 
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(saved)); }, [saved]);
+
+  // Se a app desativou o modo (outra reprodução começou), a sessão para e deixa de encher a fila.
+  useEffect(() => { if (!active && snap.running) { session.stop(); host.setRefill(null); } }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = (): PartyOptions => ({
     preset: saved.preset,
@@ -45,70 +48,20 @@ export function PartyMode({ host, active, setActive }: ModeProps) {
     allowPreviews: host.fullLengthDeezer || saved.allowPreviews,
   });
 
-  function nextBatch(limit: number, seed?: string): { track: Track; reason?: string }[] {
-    const p = party.current;
-    const picks = partyQueue({
-      candidates: p.pool,
-      history: host.history,
-      recommender: host.recommender,
-      seedTrackIds: seed ? [seed] : undefined,
-      limit,
-      options: options(),
-      position: p.position,
-      excludeIds: p.used,
-      recentArtists: p.artists,
-      lastEnergy: p.lastEnergy,
-      lastBpm: p.lastBpm,
-    });
-    const byId = new Map(p.pool.map((t) => [t.id, t]));
-    const items = picks.map((k) => ({ track: byId.get(k.trackId)!, reason: k.reason }));
-    for (const { track } of items) {
-      p.used.add(track.id); p.artists.push(track.artist); p.position++;
-      p.lastEnergy = estimateEnergy(track); p.lastBpm = track.bpm ?? p.lastBpm;
-    }
-    return items;
-  }
-
   async function start() {
     setBusy(true); setMsg(null);
     try {
-      const pool = await gatherPartyCandidates(host, saved.preset);
-      party.current = { pool, used: recentlyPlayedIds(host.history), artists: [], position: 0, lastEnergy: undefined, lastBpm: undefined, appending: false };
-      const items = nextBatch(FIRST_BATCH);
+      const items = await session.start(saved.preset, options());
       if (!items.length) { setMsg('Não encontrei música de festa. Verifica a ligação ou experimenta outro estilo.'); return; }
       host.playQueue(items, 'party');
+      host.setRefill((np) => session.refill(np));
       setActive(true);
     } catch {
       setMsg('Não consegui carregar música. Tenta outra vez.');
     } finally { setBusy(false); }
   }
 
-  function stop() { host.pause(); setActive(false); setRequests([]); }
-
-  // Fila sem fim: pedidos primeiro, depois mais faixas a seguir o ambiente da que está a tocar.
-  useEffect(() => {
-    const p = party.current;
-    if (!active || host.remaining >= 3 || p.appending) return;
-    p.appending = true;
-    (async () => {
-      try {
-        const reqItems = requests.map((t) => ({ track: t, reason: 'Pedido' }));
-        for (const r of requests) { p.used.add(r.id); p.artists.push(r.artist); p.position++; }
-        setRequests([]);
-        let items = nextBatch(Math.max(0, NEXT_BATCH - reqItems.length), host.nowPlaying?.id);
-        if (items.length < 3) {
-          // Esgotou: vai buscar mais candidatos (as tabelas e playlists mudam pouco, a Jamendo tem muito).
-          const more = await gatherPartyCandidates(host, saved.preset);
-          const known = new Set(p.pool.map((t) => t.id));
-          p.pool.push(...more.filter((t) => !known.has(t.id)));
-          if (p.pool.every((t) => p.used.has(t.id))) p.used = new Set(); // recomeça em vez de parar a festa
-          items = [...items, ...nextBatch(NEXT_BATCH - items.length, host.nowPlaying?.id)];
-        }
-        const all = [...reqItems, ...items];
-        if (all.length) host.appendQueue(all, 'party');
-      } finally { p.appending = false; }
-    })();
-  }, [active, host.remaining, host.nowPlaying?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  function stop() { session.stop(); host.setRefill(null); host.pause(); setActive(false); }
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
@@ -117,7 +70,7 @@ export function PartyMode({ host, active, setActive }: ModeProps) {
   }
 
   function request(t: Track) {
-    setRequests((r) => (r.some((x) => x.id === t.id) ? r : [...r, t]));
+    session.request(t);
     setResults([]); setQuery('');
   }
 

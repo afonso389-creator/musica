@@ -33,10 +33,17 @@ export function markPreviews<T extends SleepTrack>(tracks: T[], fullLengthDeezer
   return tracks.map((t) => (t.source === 'deezer' && !t.isPreview ? { ...t, isPreview: true } : t));
 }
 
-/** Junta catálogo + Jamendo + playlists Deezer (se tocarem completas), sem repetidos. Falhas de uma fonte não param as outras. */
+export interface SleepCandidates<T> {
+  tracks: T[];
+  /** A Jamendo falhou (normalmente: falta o Client ID nas Definições). */
+  jamendoFailed: boolean;
+}
+
+/** Junta catálogo + Jamendo + playlists Deezer (se tocarem completas ou se as previews forem permitidas), sem repetidos.
+ *  Falhas de uma fonte não param as outras. */
 export async function gatherSleepCandidates<T extends SleepTrack & { isrc?: string }>(
   host: SleepHostLike<T>, options: SleepOptions = {},
-): Promise<T[]> {
+): Promise<SleepCandidates<T>> {
   const preset = PRESETS[options.preset ?? 'misto'];
   const useDeezer = host.fullLengthDeezer || !!options.allowPreviews;
   const jobs: Promise<T[]>[] = [host.jamendo(jamendoSleepParams(options))];
@@ -45,7 +52,10 @@ export async function gatherSleepCandidates<T extends SleepTrack & { isrc?: stri
   }
   const results = await Promise.allSettled(jobs);
   const fetched = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-  return dedupe(markPreviews([...fetched, ...host.catalog], host.fullLengthDeezer));
+  return {
+    tracks: dedupe(markPreviews([...fetched, ...host.catalog], host.fullLengthDeezer)),
+    jamendoFailed: results[0].status === 'rejected',
+  };
 }
 
 export function dedupe<T extends SleepTrack & { isrc?: string }>(tracks: T[]): T[] {

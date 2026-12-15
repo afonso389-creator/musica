@@ -3,6 +3,11 @@ import type { AppTrack } from './db';
 import { deezer } from './deezer';
 import { createSpotifyPlayer, playUri, resolveUri, type SpPlayer } from './spotify';
 
+function previewExpired(url: string) {
+  const m = /exp=(\d+)/.exec(url);
+  return !m || Number(m[1]) * 1000 < Date.now() + 60_000;
+}
+
 export interface Handlers {
   time(pos: number, dur: number): void;
   play(): void;
@@ -32,17 +37,41 @@ export class AudioEngine implements Engine {
     a.addEventListener('play', () => h.play());
     a.addEventListener('pause', () => { if (!a.ended) h.pause(); });
     a.addEventListener('ended', () => h.ended());
-    a.addEventListener('error', () => { if (a.getAttribute('src')) h.error('Não foi possível tocar esta faixa.'); });
+    a.addEventListener('error', async () => {
+      if (!a.getAttribute('src')) return;
+      if (await this.retryFresh()) return;
+      h.error('Não foi possível tocar esta faixa.');
+    });
   }
   async load(t: AppTrack, autoplay: boolean) {
     const my = ++this.token;
+    this.retried = false;
+    this.cur = t;
     let url = t.streamUrl;
-    if (t.source === 'deezer') {
+    // URL de preview da Deezer expira (exp=… em segundos). Só pede uma nova se estiver a expirar:
+    // assim o play() corre logo no mesmo gesto do utilizador (necessário no iPhone).
+    if (t.source === 'deezer' && previewExpired(url)) {
       try { url = (await deezer.fresh(t.id)).preview || url; } catch { /* usa a guardada */ }
     }
     if (my !== this.token) return;
     this.a.src = url;
     if (autoplay) await this.play();
+  }
+  private retried = false;
+  private cur: AppTrack | null = null;
+  /** Em erro de uma preview Deezer, tenta uma vez com uma URL nova. */
+  private async retryFresh(): Promise<boolean> {
+    const t = this.cur;
+    if (!t || t.source !== 'deezer' || this.retried) return false;
+    this.retried = true;
+    const my = this.token;
+    try {
+      const url = (await deezer.fresh(t.id)).preview;
+      if (!url || my !== this.token) return false;
+      this.a.src = url;
+      await this.play();
+      return true;
+    } catch { return false; }
   }
   async play() {
     try { await this.a.play(); } catch (e) {

@@ -21,3 +21,5 @@
 .dormir-actions button { padding: .7rem 1.1rem; border-radius: .7rem; border: 1px solid #2a2e48; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
 .dormir-actions .dormir-stop { border-color: #4a4f7a; color: #c9cdf0; }
 @media (prefers-reduced-motion: reduce) { .dormir-moon { transition: none; } }
+.dormir-msg a { color: inherit; font-weight: 600; }
+.dormir-msg--night { max-width: 26rem; background: #0d0f1c; color: #8d93b8; }

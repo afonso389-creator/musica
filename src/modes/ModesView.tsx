@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { MODES } from './registry';
 import { useModeHost } from './host';
 import { useStore } from '../lib/store';
@@ -34,4 +35,16 @@ export function ModePage({ id, back }: { id: string; back: () => void }) {
       <C host={host} active={s.activeMode === m.id} setActive={(a) => { s.setActiveMode(a ? m.id : s.activeMode === m.id ? null : s.activeMode); if (!a) s.setVolumeMultiplier(1); }} />
     </div>
   );
+}
+
+/** Avisa o modo quando deixa de estar ativo (ex.: o utilizador tocou outra coisa). */
+export function ModeWatcher() {
+  const { activeMode } = useStore();
+  const prev = useRef<string | null>(null);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = activeMode;
+    if (was && was !== activeMode) MODES.find((m) => m.id === was)?.onDeactivate?.();
+  }, [activeMode]);
+  return null;
 }

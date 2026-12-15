@@ -1,7 +1,7 @@
 // Sessão de dormir: vive fora do React para o temporizador continuar mesmo que o utilizador
 // mude de ecrã (o componente pode desmontar). Um setInterval de 1 s chama step(Date.now()).
 import { gatherSleepCandidates, type SleepHostLike } from './sources';
-import { LISTEN_CONTEXT, sleepQueue, type RecommenderLike } from './sleepQueue';
+import { LISTEN_CONTEXT, sleepQueue, type RecommenderLike, type SleepPick } from './sleepQueue';
 import {
   cancelTimer, createTimer, extendTimer, startTimer, tick, trackChanged, volumeAt,
   type SleepTimerSettings, type SleepTimerState,
@@ -27,6 +27,10 @@ export interface SessionSnapshot {
   timer: SleepTimerState;
   volume: number;
   error?: string;
+  /** Aviso a mostrar durante a sessão (ex.: a tocar excertos de 30 s). */
+  notice?: string;
+  /** Sem música: falta configurar fontes (Jamendo/Spotify) nas Definições. */
+  needsSetup?: boolean;
 }
 
 const QUEUE_SIZE = 20;
@@ -42,6 +46,8 @@ export class SleepSession<T extends SleepTrack, E> {
   private lastTrackId: string | null = null;
   private appending = false;
   private onEnd: (() => void) | null = null;
+  /** Só depois de vermos uma faixa nossa a tocar é que uma faixa "estranha" quer dizer que outra coisa tomou conta. */
+  private seenOurs = false;
 
   constructor(private readonly clock: () => number = Date.now, private readonly useInterval = true) {}
 
@@ -58,20 +64,34 @@ export class SleepSession<T extends SleepTrack, E> {
     this.stopInterval();
     this.options = options;
     this.onEnd = onEnd ?? null;
-    this.set({ status: 'loading', error: undefined, timer: createTimer(timer) });
+    this.set({ status: 'loading', error: undefined, notice: undefined, needsSetup: false, timer: createTimer(timer) });
+    let jamendoFailed = false;
+    let picks: SleepPick<T>[] = [];
     try {
-      this.candidates = await gatherSleepCandidates(host, options);
-    } catch (e) {
+      const got = await gatherSleepCandidates(host, options);
+      this.candidates = got.tracks;
+      jamendoFailed = got.jamendoFailed;
+      picks = sleepQueue({ candidates: this.candidates, history: host.history, recommender: host.recommender, limit: QUEUE_SIZE, options });
+      // Sem Jamendo nem Spotify: recorre aos excertos de 30 s da Deezer (melhor que nada).
+      if (!picks.length && !host.fullLengthDeezer && !options.allowPreviews) {
+        options = { ...options, allowPreviews: true };
+        this.options = options;
+        const more = await gatherSleepCandidates(host, options);
+        this.candidates = more.tracks;
+        picks = sleepQueue({ candidates: this.candidates, history: host.history, recommender: host.recommender, limit: QUEUE_SIZE, options });
+        if (picks.length) this.set({ notice: 'A tocar excertos de 30 s. Para músicas completas, adiciona o Client ID da Jamendo ou liga o Spotify Premium nas Definições.' });
+      }
+    } catch {
       this.set({ status: 'error', error: 'Não consegui ir buscar música. Verifica a ligação.' });
       return false;
     }
-    const picks = sleepQueue({ candidates: this.candidates, history: host.history, recommender: host.recommender, limit: QUEUE_SIZE, options });
-    if (!picks.length) { this.set({ status: 'empty' }); return false; }
+    if (!picks.length) { this.set({ status: 'empty', needsSetup: jamendoFailed && !host.fullLengthDeezer }); return false; }
     this.queued = new Set(picks.map((p) => p.trackId));
     const h = this.host ?? host;
     h.setVolumeMultiplier(1);
     h.playQueue(picks.map((p) => ({ track: p.track, reason: p.reason })), LISTEN_CONTEXT);
     this.lastTrackId = picks[0].trackId;
+    this.seenOurs = false;
     this.set({ status: 'playing', volume: 1, timer: startTimer(createTimer(timer), this.clock(), picks[0].track) });
     if (this.useInterval) this.interval = setInterval(() => this.step(), 1000);
     return true;
@@ -84,6 +104,9 @@ export class SleepSession<T extends SleepTrack, E> {
     let timer = this.snap.timer;
 
     const cur = host.nowPlaying;
+    // Outra reprodução (outro modo, um cartão do Início…) tomou conta: sai sem pausar nada.
+    if (cur && this.queued.has(cur.id)) this.seenOurs = true;
+    else if (cur && this.seenOurs) { this.abandon(); return; }
     if ((cur?.id ?? null) !== this.lastTrackId) {
       this.lastTrackId = cur?.id ?? null;
       timer = trackChanged(timer, now, cur);
@@ -131,6 +154,17 @@ export class SleepSession<T extends SleepTrack, E> {
     this.host?.setVolumeMultiplier(1);
     this.set({ status: 'idle', volume: 1, timer: cancelTimer(this.snap.timer) });
     this.onEnd?.();
+  }
+
+  /**
+   * Outra coisa começou a tocar: termina a sessão SEM pausar e sem chamar onEnd
+   * (o modo ativo já é outro). Só repõe o volume se o fade já o tinha baixado.
+   */
+  abandon() {
+    if (this.snap.status === 'idle') return;
+    this.stopInterval();
+    if (this.snap.volume !== 1) this.host?.setVolumeMultiplier(1);
+    this.set({ status: 'idle', volume: 1, notice: undefined, timer: cancelTimer(this.snap.timer) });
   }
 
   /** O utilizador carregou em "Parar". */

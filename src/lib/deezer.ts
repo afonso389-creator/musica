@@ -11,7 +11,8 @@ function jsonp<T>(path: string, params: Record<string, string | number> = {}, ti
     const p = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), output: 'jsonp', callback: cb });
     const s = document.createElement('script');
     const w = window as unknown as Record<string, unknown>;
-    const done = () => { delete w[cb]; s.remove(); clearTimeout(t); };
+    // depois de terminar, deixa um callback vazio durante 1 min para uma resposta tardia não dar erro
+    const done = () => { w[cb] = () => {}; s.remove(); clearTimeout(t); setTimeout(() => { delete w[cb]; }, 60000); };
     const t = setTimeout(() => { done(); reject(new Error('A Deezer não respondeu.')); }, timeout);
     w[cb] = (data: T & { error?: { message?: string } }) => {
       done();

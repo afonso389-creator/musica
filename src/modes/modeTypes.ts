@@ -41,6 +41,11 @@ export interface ModeHost {
   playQueue(items: { track: ModeTrack; reason?: string }[], listenContext: string): void;
   /** Acrescenta ao fim da fila (para modos "infinitos"). */
   appendQueue(items: { track: ModeTrack; reason?: string }[], listenContext: string): void;
+  /** Regista a função que volta a encher a fila do modo. O host chama-a quando faltam < 3 faixas,
+   *  mesmo com o ecrã do modo fechado, enquanto o modo estiver ativo; passa null para limpar.
+   *  Não deve depender de estado do componente (usa variáveis do módulo ou valores capturados).
+   *  Sem refill registado, o host volta a usar as faixas que o modo já enviou (sem repetir as recentes). */
+  setRefill(fn: ((nowPlaying: ModeTrack | null) => { track: ModeTrack; reason?: string }[] | Promise<{ track: ModeTrack; reason?: string }[]>) | null): void;
   pause(): void;
   resume(): void;
   next(): void;
@@ -72,4 +77,6 @@ export interface MusicMode {
   listenContext: string; // vai em ListenEvent.context (ex. 'workout'); o motor dá peso reduzido fora do modo
   accent: string;        // cor hex do cartão do modo
   Component: ComponentType<ModeProps>;
+  /** Opcional: chamado quando o modo deixa de estar ativo sem passar pelo ecrã (ex.: o utilizador tocou outra coisa). */
+  onDeactivate?(): void;
 }

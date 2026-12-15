@@ -1,5 +1,6 @@
 import type { MusicMode } from '../modeTypes';
-import { MoodMode, LISTEN_CONTEXT } from './MoodMode';
+import { MoodMode } from './MoodMode';
+import { LISTEN_CONTEXT } from './session';
 
 export const mode: MusicMode = {
   id: 'humor',
@@ -16,3 +17,4 @@ export * from './moods';
 export * from './moodFilter';
 export * from './moodQueue';
 export * from './sources';
+export * from './session';

@@ -1,5 +1,5 @@
 .conducao { display: grid; gap: 1.25rem; padding: 1rem; color: #fff; min-height: 100%; box-sizing: border-box; }
-.conducao button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.conducao button { font-family: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .conducao-title { margin: 0; font-size: 1.8rem; }
 .conducao-sub { margin: .3rem 0 0; opacity: .75; font-size: 1.05rem; }
 .conducao-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .75rem; }
@@ -8,19 +8,23 @@
 .conducao-toggles { display: grid; gap: .75rem; }
 .conducao-toggle { min-height: 4rem; border-radius: 1rem; border: 2px solid #ffffff40; background: transparent; font-size: 1.2rem; display: flex; justify-content: space-between; align-items: center; padding: 0 1.25rem; }
 .conducao-toggle.is-on b { color: var(--mode-accent, #ff8a00); }
-.conducao-note { margin: 0; opacity: .75; }
+.conducao-note { margin: 0; opacity: .8; font-size: 1.05rem; }
+.conducao-note--drive { text-align: center; color: #ffd27a; opacity: 1; }
+.conducao-link { color: var(--mode-accent, #ff8a00); font-weight: 700; text-decoration: underline; }
 .conducao-error { margin: 0; color: #ff8080; font-weight: 600; font-size: 1.1rem; }
 .conducao-go { min-height: 5.5rem; border: 0; border-radius: 1.25rem; background: var(--mode-accent, #ff8a00); color: #111 !important; font-size: 1.6rem !important; font-weight: 800; }
 .conducao-go:disabled { opacity: .6; }
 
-.conducao--drive { grid-template-rows: 1fr auto auto; height: 100%; min-height: 70vh; background: #000; }
-.conducao-now { display: grid; align-content: center; text-align: center; gap: .5rem; user-select: none; touch-action: pan-y; }
+.conducao--drive { display: flex; flex-direction: column; height: 100%; min-height: 70vh; background: #000; }
+.conducao-now { flex: 1; display: grid; align-content: center; text-align: center; gap: .5rem; user-select: none; touch-action: pan-y; }
 .conducao-track { font-size: clamp(2rem, 7vw, 3.5rem); line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .conducao-artist { font-size: clamp(1.4rem, 4.5vw, 2.2rem); opacity: .8; }
 .conducao-hint { opacity: .45; font-size: 1rem; }
 .conducao-controls { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 1rem; }
-.conducao-btn { min-height: 7.5rem; border-radius: 1.5rem; border: 0; background: #ffffff1f; font-size: 3.2rem; line-height: 1; }
-.conducao-btn--main { background: var(--mode-accent, #ff8a00); color: #111 !important; font-size: 4rem; }
+.conducao-btn { min-height: 7.5rem; border-radius: 1.5rem; border: 0; background: #ffffff1f; display: grid; place-items: center; padding: 0; }
+.conducao-icon { width: clamp(3.5rem, 14vw, 5rem); height: clamp(3.5rem, 14vw, 5rem); display: block; }
+.conducao-btn--main { background: var(--mode-accent, #ff8a00); color: #111 !important; }
+.conducao-btn--main .conducao-icon { width: clamp(4.25rem, 18vw, 6rem); height: clamp(4.25rem, 18vw, 6rem); }
 .conducao-btn:active, .conducao-like:active { transform: scale(.97); }
 .conducao-bottom { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; }
 .conducao-like { min-height: 5rem; border-radius: 1.25rem; border: 2px solid #ffffff40; background: transparent; font-size: 1.6rem; font-weight: 700; }
@@ -29,8 +33,9 @@
 .conducao-exit::before { content: ''; position: absolute; inset: 0; background: #ffffff30; transform: scaleX(0); transform-origin: left; }
 .conducao-exit.is-holding::before { transform: scaleX(1); transition: transform .8s linear; }
 @media (orientation: landscape) and (max-height: 600px) {
-  .conducao--drive { grid-template-columns: 1fr 1.2fr; grid-template-rows: 1fr auto; min-height: 90vh; }
-  .conducao-now { grid-row: 1 / span 2; }
+  .conducao--drive { display: grid; grid-template-columns: 1fr 1.2fr; grid-template-rows: auto 1fr auto; min-height: 90vh; }
+  .conducao-now { grid-row: 2 / span 2; }
+  .conducao-note--drive { grid-column: 1 / -1; }
   .conducao-btn { min-height: 6rem; }
 }
 @media (prefers-reduced-motion: reduce) { .conducao-exit.is-holding::before { transition: none; } .conducao-btn:active, .conducao-like:active { transform: none; } }

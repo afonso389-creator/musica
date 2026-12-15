@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { estimateMood, moodScore, filterForMood, blendPoint } from './moodFilter';
 import { buildMoodQueue } from './moodQueue';
@@ -159,4 +159,39 @@ test('todos os humores têm dados completos', () => {
     assert.ok(m.tags.length && m.jamendoTags.length && m.playlistQueries.length && m.jamendoSpeed.length, m.id);
     assert.ok(m.valence >= 0 && m.valence <= 1 && m.energy >= 0 && m.energy <= 1);
   }
+});
+
+test('sessão: regista o refill no host, continua a transição e limpa ao parar', async () => {
+  const { startMoodSession, stopMoodSession, getMoodSession } = await import('./session');
+  let refill: ((np: any) => any) | null = null;
+  const played: string[] = [];
+  const pool = [...mixed(), ...Array.from({ length: 30 }, (_, i) => happy(`hh${i}`))];
+  const host: any = {
+    fullLengthDeezer: true, catalog: pool, history: [], recommender: undefined, nowPlaying: null, remaining: 0,
+    jamendo: async () => [], deezerPlaylists: async () => [],
+    playQueue: (items: any[]) => items.forEach((i) => played.push(i.track.id)),
+    setRefill: (fn: any) => { refill = fn; },
+  };
+  const n = await startMoodSession(host, { mood: 'triste', target: 'feliz' });
+  assert.ok(n > 0 && refill, 'tocou e registou refill');
+  const firstLast = getMoodSession()!.picks.get(played[played.length - 1])!.progress;
+  const more: any[] = await (refill as unknown as (np: unknown) => Promise<any[]>)(null);
+  assert.ok(more.length > 0, 'refill devolve mais faixas');
+  assert.ok(more.every((i) => !played.includes(i.track.id)), 'sem repetir');
+  assert.ok(getMoodSession()!.picks.get(more[0].track.id)!.progress >= firstLast);
+  stopMoodSession();
+  assert.equal(refill, null);
+  assert.equal(getMoodSession(), null);
+});
+
+test('sessão: sem músicas não começa nem regista refill', async () => {
+  const { startMoodSession } = await import('./session');
+  let called = false;
+  const host: any = {
+    fullLengthDeezer: true, catalog: [t('nada')], history: [], nowPlaying: null, remaining: 0,
+    jamendo: async () => [], deezerPlaylists: async () => [],
+    playQueue: () => { called = true; }, setRefill: () => { called = true; },
+  };
+  assert.equal(await startMoodSession(host, { mood: 'feliz' }), 0);
+  assert.equal(called, false);
 });

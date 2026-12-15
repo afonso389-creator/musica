@@ -1,6 +1,5 @@
 // Onde ir buscar música de treino. Sem fetch próprio: usa os serviços do host da app.
-import type { ModeHost } from '../modeTypes';
-import type { Track } from '../../recommender/types';
+import type { ModeHost, ModeTrack as Track } from '../modeTypes';
 import { PRESETS } from './presets';
 import { targetBpm } from './workoutFilter';
 import type { WorkoutOptions } from './types';

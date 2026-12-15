@@ -7,7 +7,7 @@ export function norm(s: string): string {
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[_\-]+/g, ' ')
+    .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -47,7 +47,7 @@ function tagSet(t: DriveTrack): Set<string> {
   const add = (raw: string) => {
     // tags do host podem vir como "playlist:<nome>"
     const s = raw.startsWith('playlist:') ? raw.slice(9) : raw;
-    for (const piece of s.split(/\s*[\/,;|]\s*/)) {
+    for (const piece of s.split(/\s*[/,;|]\s*/)) {
       const c = canon(piece);
       if (!c) continue;
       out.add(c);

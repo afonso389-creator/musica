@@ -91,7 +91,7 @@ export async function fetchTracks(clientId: string, q: Query, signal?: AbortSign
   const p = baseParams(clientId, q.limit ?? 30);
   if (q.offset) p.set('offset', String(q.offset));
   if (q.search) p.set('search', q.search);
-  if (q.tags?.length) p.set('tags', q.tags.join('+'));
+  if (q.tags?.length) p.set('tags', q.tags.join(' '));
   if (q.artistName) p.set('artist_name', q.artistName);
   if (q.order && q.order !== 'relevance') p.set('order', q.order);
   return run(p, signal);

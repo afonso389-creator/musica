@@ -42,14 +42,17 @@ export function useModeHost(): ModeHost {
         return keep(Promise.resolve(lists.flat()));
       },
       deezerArtistTop: (artistRef, limit = 10) => keep(deezer.artistTop(artistRef, [], limit)),
+      setRefill: (fn) => s().setModeRefill(fn as never),
       playQueue: (items, ctx) => {
         if (!items.length) return;
         store(items);
+        s().modeQueued(items.map((i) => i.track.id), ctx);
         setTimeout(() => s().playList(items.map((i) => i.track.id), 0, ctx, new Map(items.map((i) => [i.track.id, i.reason ?? '']))), 0);
       },
       appendQueue: (items, ctx) => {
         if (!items.length) return;
         store(items);
+        s().modeQueued(items.map((i) => i.track.id), ctx);
         s().appendItems(items.map((i) => ({ trackId: i.track.id, reason: i.reason })), ctx);
       },
       pause: () => { if (s().playing) s().toggle(); },
