@@ -1,5 +1,6 @@
 import type { MusicMode } from '../modeTypes';
-import { StudyMode, LISTEN_CONTEXT } from './StudyMode';
+import { StudyMode } from './StudyMode';
+import { LISTEN_CONTEXT } from './studySession';
 
 export const mode: MusicMode = {
   id: 'estudo',
@@ -13,3 +14,4 @@ export const mode: MusicMode = {
 export { studyScore, filterForStudy } from './studyFilter';
 export { studyQueue } from './studyQueue';
 export { loadStudyCandidates, jamendoStudyParams } from './loader';
+export { studySession, StudySession } from './studySession';

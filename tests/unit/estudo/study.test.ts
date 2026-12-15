@@ -4,7 +4,9 @@ import { studyScore, filterForStudy } from '../../../src/modes/estudo/studyFilte
 import { studyQueue } from '../../../src/modes/estudo/studyQueue';
 import { createPomodoro, start, tick, pause, resume, remainingMs, skip, formatRemaining } from '../../../src/modes/estudo/pomodoro';
 import { loadStudyCandidates, jamendoStudyParams } from '../../../src/modes/estudo/loader';
-type Track = Awaited<ReturnType<typeof loadStudyCandidates>>[number];
+import { StudySession } from '../../../src/modes/estudo/studySession';
+type ModeHost = Parameters<StudySession['start']>[0];
+type Track = Awaited<ReturnType<typeof loadStudyCandidates>>['tracks'][number];
 import type { StudyTrack } from '../../../src/modes/estudo/types';
 
 const t = (id: string, x: Partial<StudyTrack> = {}): StudyTrack =>
@@ -100,8 +102,9 @@ test('tag "playlist:<nome>" da Deezer conta como pista', () => {
   assert.equal(studyScore(t('d2', { source: 'deezer', tags: ['playlist:Workout Hits'] })).accepted, false);
 });
 
-test('loader: sem Premium não pede nem usa Deezer; uma fonte a falhar não estraga as outras', async () => {
-  const tr = (id: string, source: Track['source']): Track => ({ id, source, title: id, artist: 'x', genres: ['ambient'], tags: [], durationSec: 200 });
+const tr = (id: string, source: Track['source'], genres = ['ambient']): Track => ({ id, source, title: id, artist: 'x' + id, genres, tags: [], durationSec: 200 });
+
+test('loader: com Jamendo e sem Premium, não pede nem usa Deezer', async () => {
   let deezerCalls = 0;
   const host = {
     jamendo: async () => [tr('jamendo:1', 'jamendo'), tr('jamendo:1', 'jamendo')],
@@ -109,10 +112,92 @@ test('loader: sem Premium não pede nem usa Deezer; uma fonte a falhar não estr
     catalog: [tr('deezer:3', 'deezer'), tr('jamendo:4', 'jamendo')],
     fullLengthDeezer: false,
   };
-  assert.deepEqual((await loadStudyCandidates(host, 'misto')).map((x) => x.id), ['jamendo:1', 'jamendo:4']);
+  const r = await loadStudyCandidates(host, 'misto');
+  assert.deepEqual(r.tracks.map((x) => x.id), ['jamendo:1', 'jamendo:4']);
+  assert.equal(r.source, 'full');
   assert.equal(deezerCalls, 0);
-  const premium = { ...host, fullLengthDeezer: true, jamendo: async (): Promise<Track[]> => { throw new Error('sem client id'); } };
-  assert.deepEqual((await loadStudyCandidates(premium, 'misto')).map((x) => x.id).sort(), ['deezer:2', 'deezer:3', 'jamendo:4']);
+});
+
+test('loader: sem Client ID da Jamendo nem Premium, usa excertos da Deezer (erro #1 do QA)', async () => {
+  const host = {
+    jamendo: async (): Promise<Track[]> => { throw new Error('sem client id'); },
+    deezerPlaylists: async () => [tr('deezer:2', 'deezer')],
+    catalog: [] as Track[],
+    fullLengthDeezer: false,
+  };
+  const r = await loadStudyCandidates(host, 'misto');
+  assert.equal(r.source, 'previews');
+  assert.deepEqual(r.tracks.map((x) => x.id), ['deezer:2']);
+});
+
+test('loader: com Premium, Jamendo a falhar não estraga a Deezer', async () => {
+  const host = {
+    jamendo: async (): Promise<Track[]> => { throw new Error('x'); },
+    deezerPlaylists: async () => [tr('deezer:2', 'deezer')],
+    catalog: [tr('deezer:3', 'deezer')],
+    fullLengthDeezer: true,
+  };
+  const r = await loadStudyCandidates(host, 'misto');
+  assert.equal(r.source, 'full');
+  assert.deepEqual(r.tracks.map((x) => x.id).sort(), ['deezer:2', 'deezer:3']);
+});
+
+function fakeHost(over: Partial<ModeHost> = {}) {
+  const calls: string[] = [];
+  const h = {
+    recommender: { recommend: (i: { candidates: Track[]; limit: number }) => i.candidates.slice(0, i.limit).map((c, k) => ({ trackId: c.id, score: 1 - k / 100 })) },
+    history: [], catalog: [], fullLengthDeezer: false,
+    jamendo: async () => Array.from({ length: 40 }, (_, k) => tr(`jamendo:${k}`, 'jamendo')),
+    deezerSearch: async () => [], deezerPlaylists: async () => [], deezerChart: async () => [],
+    deezerRelated: async () => [], deezerArtistTop: async () => [],
+    refill: null as null | ((np: Track | null) => unknown),
+    playQueue: (items: { track: Track }[]) => { calls.push('play:' + items.length); h.nowPlaying = items[0].track; },
+    appendQueue: () => { calls.push('append'); },
+    setRefill: (fn: ((np: Track | null) => unknown) | null) => { h.refill = fn; calls.push(fn ? 'setRefill' : 'clearRefill'); },
+    pause: () => { calls.push('pause'); }, resume: () => { calls.push('resume'); },
+    next: () => {}, previous: () => {}, setLiked: () => {}, isLiked: () => false, setVolumeMultiplier: () => {},
+    nowPlaying: null as Track | null, isPlaying: true, remaining: 10,
+    ...over,
+  };
+  return { host: h as unknown as ModeHost & { refill: ((np: Track | null) => Promise<{ track: Track }[]>) | null; nowPlaying: Track | null }, calls };
+}
+
+const cfg = { options: { preset: 'misto' as const }, pomodoroOn: true, pomodoro: { focusMin: 1, shortBreakMin: 1, longBreakMin: 1, cyclesBeforeLong: 4 }, musicInBreaks: false };
+
+test('sessão: Pomodoro e refill vivem fora do componente (erros #3 e #5 do QA)', async () => {
+  let clock = 0;
+  const s = new StudySession({ now: () => clock });
+  const { host, calls } = fakeHost();
+  assert.equal(await s.start(host, cfg), true);
+  assert.deepEqual(calls.slice(0, 2), ['play:15', 'setRefill']);
+  // Sem componente montado: o host pede mais faixas e não repete as que já tocaram.
+  const more = await host.refill!(host.nowPlaying);
+  assert.equal(more.length, 10);
+  // Relógio a andar: pausa curta pausa a música, foco retoma.
+  clock = 60_000; s.tick();
+  assert.equal(s.getSnapshot().pomodoro.phase, 'shortBreak');
+  clock = 120_000; s.tick();
+  assert.deepEqual(calls.slice(-2), ['pause', 'resume']);
+  s.end(); assert.ok(calls.includes('clearRefill'));
+});
+
+test('sessão: outra reprodução começou, termina sem pausar a música dos outros', async () => {
+  let clock = 0;
+  const s = new StudySession({ now: () => clock });
+  const { host, calls } = fakeHost();
+  await s.start(host, cfg);
+  await host.refill!(tr('deezer:outra', 'deezer')); // o host diz que agora toca outra coisa
+  clock = 60_000; s.tick();
+  assert.equal(s.getSnapshot().status, 'idle');
+  assert.ok(!calls.includes('pause'));
+  assert.ok(!calls.includes('clearRefill'));
+});
+
+test('sessão: sem nenhuma fonte fica "empty"', async () => {
+  const s = new StudySession();
+  const { host } = fakeHost({ jamendo: async () => { throw new Error('x'); } });
+  assert.equal(await s.start(host, cfg), false);
+  assert.equal(s.getSnapshot().status, 'empty');
 });
 
 test('studyQueue não repete faixas já na fila', () => {

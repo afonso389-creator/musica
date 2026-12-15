@@ -28,3 +28,4 @@
 .estudo-error { text-align: center; margin: 0; color: #ff8a8a; }
 .estudo-chip:disabled, .estudo-opts input:disabled { cursor: default; }
 .estudo-chip:disabled:not(.is-on) { opacity: .4; }
+.estudo-hint a, .estudo-error a { color: var(--estudo-accent); }
